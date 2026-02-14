@@ -1,0 +1,28 @@
+# === Build output ===
+target/
+
+# === IDE ===
+.idea/
+*.iml
+*.iws
+*.ipr
+.vscode/
+.settings/
+.project
+.classpath
+
+# === OS ===
+.DS_Store
+Thumbs.db
+
+# === Maven ===
+settings-local.xml
+
+# === Redis dump ===
+dump.rdb
+
+# === Logs ===
+*.log
+
+# === Environment / secrets ===
+.env

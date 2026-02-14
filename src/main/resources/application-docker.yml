@@ -1,0 +1,37 @@
+server:
+  port: 8080
+
+spring:
+  # PostgreSQL database
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:postgres}:${DB_PORT:5432}/${DB_NAME:moviebookingdb}
+    driver-class-name: org.postgresql.Driver
+    username: ${DB_USERNAME:moviebooking}
+    password: ${DB_PASSWORD:moviebooking}
+
+  # Disable H2 console
+  h2:
+    console:
+      enabled: false
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    defer-datasource-initialization: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+
+  # Redis configuration
+  data:
+    redis:
+      host: ${REDIS_HOST:redis}
+      port: ${REDIS_PORT:6379}
+      timeout: 5000
+
+  # Load seed data (data-docker.sql for PostgreSQL syntax)
+  sql:
+    init:
+      mode: always
+      data-locations: classpath:data-docker.sql

@@ -1,0 +1,60 @@
+services:
+
+  # ── PostgreSQL ──
+  postgres:
+    image: postgres:16-alpine
+    container_name: moviebooking-postgres
+    environment:
+      POSTGRES_DB: moviebookingdb
+      POSTGRES_USER: moviebooking
+      POSTGRES_PASSWORD: moviebooking
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U moviebooking -d moviebookingdb"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ── Redis ──
+  redis:
+    image: redis:7-alpine
+    container_name: moviebooking-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ── Application ──
+  app:
+    build: .
+    container_name: moviebooking-app
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: moviebookingdb
+      DB_USERNAME: moviebooking
+      DB_PASSWORD: moviebooking
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      PAYMENT_WEBHOOK_SECRET: change-me-in-production
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: on-failure
+
+volumes:
+  postgres_data:
+  redis_data:
