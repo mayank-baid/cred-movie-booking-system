@@ -1,0 +1,102 @@
+
+Assumptions: 
+Movie only for now.
+We can use 3rd party payment services.
+Assume small scale
+Search >> Bookings
+Users should be signed up
+Modifications not needed for now.
+
+—------------------------------------------------------------------------------
+Requirements:
+- I should be able to view the upcoming movies.
+Search movies
+Book the Movie (When starting booking we should hold the seat for the user for around X minutes in those X minutes no other user should be able to book those seats)
+Payment success —> Create a ticket
+Payment failure —> Holded seats should be available for other users
+List all the tickets/bookings
+Cancellation of bookings
+
+—------------------------------------------------------------------------------
+Core entities:
+Event - (id, description, venueID, available_seats, date, type, metadata)
+User - (id, name, contact, metadata)
+Venue - (id, address, metadata)
+Ticket - (id, eventid, metadata)
+Booking - (id, userID, ticketID, status, paymentDetails, metadata)
+Seat - (id, seatnumber, eventID, status, metadata)
+ 
+{
+“Event_id_1, 
+}
+
+{“user_id_1”}
+
+
+{“user_id_1”}, {seat_id1, seat_id2} -> {“Event_id_1, } -> 
+
+
+
+movie_name + date + time + venue_id→ unique for every row in events_table.
+
+Select * from events 
+Where name = “asbs” and date_time = “asdsad” and venue_id = “xysz” 
+
+Seats
+seatNumber + eventID -> unique for every row in seat_table.
+
+—-------------------------------------------------------------------------
+
+Request Flow - Booking 2 seats for movie1
+
+/booking-service/movie1/seat_ids
+Validate availability - Check available_seats in event, check user seats from seats db
+Locking seat
+Create multiple tickets for each seat
+Create a booking record
+Send response
+{
+	“Bookind id: avvs“
+	Seats: []
+	totalAmout: 
+	booking Expire: 
+}
+
+Seat_staus -> AVAILABLE, LOCKED, RESERVED
+
+
+Redis: 
+Seat_lock: {eventid}_{seatid} -> bookingid
+
+
+DB: 
+update seats SET status = Locked 
+where id In (“xyz”, “abc”)  and status= “available”
+
+
+
+/**
+ * BookingService orchestrates the complete booking lifecycle:
+ *
+ * 1. INITIATE BOOKING
+ *    - Validate user, event, seats
+ *    - Reconcile stale DB locks (lazy expiry: Redis TTL is source of truth)
+ *    - Check if same user already holds locks (client retry)
+ *    - Sort seat IDs
+ *    - Create booking (INITIATED)
+ *    - Lock seats in Redis (atomic Lua) + DB → transition to LOCKED
+ *    - Create payment order → return booking response with payment URL
+ *
+ * 2. CONFIRM BOOKING (via payment webhook — async)
+ *    - Lookup booking by paymentOrderId
+ *    - LOCKED → CONFIRMED, seats LOCKED → RESERVED, create tickets
+ *
+ * 3. HANDLE PAYMENT FAILURE (via webhook)
+ *    - Release seats, LOCKED → CANCELLED
+ *
+ * 4. CANCEL BOOKING (user-initiated)
+ *    - Uses cancellation strategy for refund calculation
+ *
+ * 5. EXPIRE BOOKINGS (scheduled)
+ *    - LOCKED bookings past expiry + grace period → EXPIRED
+ */
