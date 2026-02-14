@@ -267,6 +267,53 @@ Response (all systems healthy):
 
 > In a production system, `userId` would be extracted from an authentication token (JWT / session) in the request headers — never passed in the body. For this MVP, we pass `userId` in the request body (for bookings) and as a query parameter (for cancellation) to keep the focus on the booking domain logic without introducing an auth layer and also reduce the testing burden.
 
+## Configuration
+
+All booking behavior is driven by `BookingConfig.java` (a typed `@ConfigurationProperties` POJO) and `application.yml`. You can tweak values without touching code.
+
+### Key Properties (`application.yml`)
+
+| Property | Default | What it controls |
+|----------|---------|------------------|
+| `booking.default-lock-duration-sec` | `600` (10 min) | How long seats stay locked after booking initiation. Reduce to `30`-`60` for faster testing. |
+| `booking.payment-grace-period-sec` | `120` (2 min) | Extra time after lock expiry before the scheduler marks the booking as EXPIRED. Allows in-flight payments to land. Set to `0` for instant expiry in tests. |
+| `booking.expiry-check-interval-ms` | `60000` (60s) | How often the scheduler scans for expired bookings. Set to `5000`-`10000` for faster expiry during testing. |
+| `booking.booking-number-prefix` | `BKG` | Human-readable prefix for booking numbers (e.g. `BKG-a1b2c3d4`). |
+| `booking.ticket-number-prefix` | `TKT` | Human-readable prefix for ticket numbers (e.g. `TKT-e5f6g7h8`). |
+| `payment.webhook.secret` | `default-webhook-secret-change-in-prod` | HMAC secret used to verify real payment webhooks. Not needed if using the simulation endpoint. |
+
+### How to change values for testing
+
+**Local (H2)** — edit `src/main/resources/application.yml` directly:
+
+```yaml
+booking:
+  default-lock-duration-sec: 30       # seats lock for only 30 seconds
+  payment-grace-period-sec: 0         # no grace — expire immediately
+  expiry-check-interval-ms: 5000      # scheduler runs every 5 seconds
+```
+
+**Docker** — override via environment variables in `docker-compose.yml`:
+
+```yaml
+environment:
+  BOOKING_DEFAULT_LOCK_DURATION_SEC: 30
+  BOOKING_PAYMENT_GRACE_PERIOD_SEC: 0
+  BOOKING_EXPIRY_CHECK_INTERVAL_MS: 5000
+```
+
+> Spring Boot automatically maps environment variables to properties — `BOOKING_DEFAULT_LOCK_DURATION_SEC` maps to `booking.default-lock-duration-sec`.
+
+### Config files at a glance
+
+| File | Purpose |
+|------|---------|
+| `application.yml` | Default profile — H2 in-memory DB, embedded Redis, all booking config |
+| `application-docker.yml` | Docker profile — overrides DB to PostgreSQL, Redis to container host |
+| `BookingConfig.java` | Typed Java POJO that binds `booking.*` properties. Also provides a `Clock` bean (replaceable with `Clock.fixed()` in tests for time-dependent logic). |
+
+---
+
 ## Example: Full Booking Flow (Copy-Paste Curls)
 
 ### Step 1: Browse movies
@@ -351,35 +398,6 @@ curl -s http://localhost:8080/api/bookings/<bookingId> | python3 -m json.tool
 | 48+ hours         | 100% (Full)|
 | 24-48 hours       | 50%        |
 | Less than 24 hours| 0%         |
-
-## Configuration
-
-| Property                          | Default                    | Description                             |
-|-----------------------------------|----------------------------|-----------------------------------------|
-| `booking.default-lock-duration-sec` | 600                      | How long seats are locked (seconds)     |
-| `booking.payment-grace-period-sec`  | 120                      | Grace period after lock expiry (seconds)|
-| `booking.expiry-check-interval-ms`  | 60000                    | Expiry check interval (ms)              |
-| `booking.booking-number-prefix`     | BKG                      | Prefix for booking numbers              |
-| `booking.ticket-number-prefix`      | TKT                      | Prefix for ticket numbers               |
-| `payment.webhook.secret`            | default-webhook-secret   | HMAC secret for webhook verification    |
-| `spring.data.redis.host`            | localhost                | Redis host                              |
-| `spring.data.redis.port`            | 6379                     | Redis port                              |
-
-### Docker Environment Variables
-
-All config can be overridden via environment variables in `docker-compose.yml`:
-
-| Variable                   | Default         | Description                 |
-|----------------------------|-----------------|-----------------------------|
-| `SPRING_PROFILES_ACTIVE`   | (none)          | Set to `docker` for Docker  |
-| `DB_HOST`                  | postgres        | PostgreSQL hostname         |
-| `DB_PORT`                  | 5432            | PostgreSQL port             |
-| `DB_NAME`                  | moviebookingdb  | Database name               |
-| `DB_USERNAME`              | moviebooking    | Database username           |
-| `DB_PASSWORD`              | moviebooking    | Database password           |
-| `REDIS_HOST`               | redis           | Redis hostname              |
-| `REDIS_PORT`               | 6379            | Redis port                  |
-| `PAYMENT_WEBHOOK_SECRET`   | (set in compose)| HMAC secret for webhooks    |
 
 ## Project Structure
 
